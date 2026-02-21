@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Exercício do Alien</title>
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.55.2/dist/phaser.min.js"></script>
+</head>
+
+<body>
+    <script>
+        // o que acontece aqui?
+        //Defini o tamanho da área do jogo
+
+        const larguraJogo = 700;
+        const alturaJogo = 850;
+
+        // o que essa parte faz?
+        // Defini as configurações do jogo como o tamanho, renderização e as funções que definirá o jogo 
+        const config = {
+            type: Phaser.AUTO,
+            width: larguraJogo,
+            height: alturaJogo,
+
+            // Ativa a física no jogo
+            physics: {
+                default: 'arcade',
+                arcade: {
+                    gravity: { y: 300 }, // Define a gravidade no eixo Y (faz os objetos caírem para baixo).
+                    debug: true // Desativa a visualização das caixas de colisão na tela.
+                }
+
+            },
+
+            scene: {
+                preload: preload,
+                create: create,
+                update: update
+            }
+        };
+
+
+
+        // o que acontece aqui?
+        // cria o jogo a partir das configurações definidas anteriormente, iniciando o motor do Phaser e exibindo o jogo na tela.
+        const game = new Phaser.Game(config);
+
+        var alien;
+        var teclado;
+        var fogo;
+        var plataformas = []; // Lista que guardará todos as plataformas do jogo
+        var moeda;
+        var asteroide;
+        var pontuacao = 0;
+        var placar;
+
+        function preload() {
+            this.load.image('background', 'assets/bg.png');
+            this.load.image('player', 'assets/alienigena.png');
+            this.load.image('turbo_nave', 'assets/turbo.png');
+            this.load.image('plataforma_tijolo', 'assets/tijolos.png');
+            this.load.image('plataforma_tijolo2', './assets/tijolo2.png');
+            this.load.image('moeda', './assets/moeda.png');
+            this.load.image('asteroide', './assets/asteroide.png');
+        }
+
+        function create() {
+            // o que acontece aqui?
+            // imagem chamada "background" é adicionada e posicionada no centro da tela.
+            this.add.image(larguraJogo / 2, alturaJogo / 2, 'background');
+
+            // Adiciona o alienígena
+            alien = this.physics.add.sprite(larguraJogo / 2, 0, 'player');
+            alien.setCollideWorldBounds(true);
+            alien.body.setSize(20, 40, true);
+
+            // ativa o controle pelas setas do teclado
+            teclado = this.input.keyboard.createCursorKeys();
+
+            //Adiciona o foguinho do modo turbo
+            fogo = this.add.sprite(0, 0, 'turbo_nave');
+            fogo.setVisible(false);
+
+            // Asteroide
+            asteroide = this.physics.add.sprite(larguraJogo / 2, 0, 'asteroide');
+
+            // Ajusta collider menor
+            const colliderWidth = 100;
+            const colliderHeight = 100;
+
+            asteroide.body.setSize(colliderWidth, colliderHeight);
+
+            // Centraliza o collider em relação ao sprite
+            const offsetX = (asteroide.width - colliderWidth) / 2;
+            const offsetY = (asteroide.height - colliderHeight) / 2;
+
+            asteroide.body.setOffset(offsetX, offsetY);
+
+            // Faz ele cair
+            asteroide.setVelocityY(200); // velocidade de queda
+            asteroide.setCollideWorldBounds(false); // deixa sair da tela por baixo
+
+            // Adiciona moeda
+            moeda = this.physics.add.sprite(larguraJogo / 2, 0, 'moeda');
+            moeda.setBounce(0.7);
+            moeda.setCollideWorldBounds(false);
+            moeda.body.setAllowGravity(true);  // usa gravidade
+
+            // Adiciona as plataformas e guarda na lista
+            var plataformaTijolo = this.physics.add.staticImage(larguraJogo / 2, alturaJogo / 2, 'plataforma_tijolo');
+            plataformas.push(plataformaTijolo);
+
+            var plataformaTijolo2 = this.physics.add.staticImage(150, 250, 'plataforma_tijolo2');
+
+            // Aplica a escala visual
+            plataformaTijolo2.setScale(1.2);
+
+            // Ajusta a hitbox (corpo de colisão) diretamente no corpo físico
+            plataformaTijolo2.body.setSize(plataformaTijolo2.width, plataformaTijolo2.height);
+
+            plataformaTijolo2.body.setOffset(0, 0);   // deslocamento da hitbox dentro da imagem — ajuste para alinhar certinho
+
+            // Atualiza o corpo estático para refletir as mudanças
+            plataformaTijolo2.refreshBody();
+
+            plataformas.push(plataformaTijolo2);
+
+            // Criar colisão em todas as plataformas 
+            plataformas.forEach((plataforma) => {
+                this.physics.add.collider(alien, plataforma);
+                this.physics.add.collider(moeda, plataforma);
+            });
+
+            // Adicionana placar 
+            placar = this.add.text(50, 50, 'Moedas:' + pontuacao, { fontSize: '45px', fill: '#495613' });
+
+
+            // Quando o alien encostar na moeda...
+            this.physics.add.overlap(alien, moeda, function () {
+                moeda.setVisible(false); // Moeda fica invísivel
+
+                var posicaoMoeda_X = Phaser.Math.RND.between(50, 650); // Sorteia número 
+                var posicaoMoeda_Y = Phaser.Math.RND.between(50, 750);
+
+                moeda.setPosition(posicaoMoeda_X, 100); // ajusta a posição da moeda
+
+                pontuacao += 1; // soma a pontuação
+
+                placar.setText('Moedas:' + pontuacao); // Atualiza o texto do placar
+
+                moeda.setVisible(true); // ativa a visão da nova moeda
+            });
+
+            // Quando o alien encostar no asteroide, perde ponto
+            this.physics.add.overlap(alien, asteroide, () => {
+                asteroide.setVisible(false);
+
+                var posicaoAsteroide_X = Phaser.Math.RND.between(50, 650);
+                var posicaoAsteroide_Y = Phaser.Math.RND.between(50, 750);
+
+                asteroide.setPosition(posicaoAsteroide_X, posicaoAsteroide_Y);
+
+                pontuacao -= 1; // diminui a pontuação
+
+                placar.setText('Moedas:' + pontuacao);
+
+                asteroide.setVisible(true);
+            });
+        }
+
+        function update() {
+            //Movimenta para esquerda
+            if (teclado.left.isDown) {
+                alien.setVelocityX(-150);
+
+                //Movimenta para direita
+            } else if (teclado.right.isDown) {
+                alien.setVelocityX(150);
+
+                // Sem movimento para horizontal
+            } else {
+                alien.setVelocityX(0);
+            }
+
+            // Movimenta para cima
+            if (teclado.up.isDown) {
+                alien.setVelocityY(-150);
+                ativarTurbo();
+
+                // Movimenta para baixo
+            } else {
+                semTurbo(); // função de gravidade do jogo em y
+            }
+
+            fogo.setPosition(alien.x, alien.y + alien.height / 2);
+
+            function ativarTurbo() {
+                fogo.setVisible(true);
+            }
+
+            function semTurbo() {
+                fogo.setVisible(false);
+            }
+
+            // --- Lógica de reset de objetos que caem ---
+
+            // Moeda
+            if (moeda.y > alturaJogo + moeda.height / 2) {
+                moeda.setPosition(
+                    Phaser.Math.Between(50, larguraJogo - 50),
+                    0
+                );
+            }
+
+            // Asteroide
+            if (asteroide.y > alturaJogo) { // se caiu lá embaixo
+                asteroide.setPosition(
+                    Phaser.Math.Between(50, larguraJogo - 50),
+                    0
+                );
+
+                // Reseta a velocidade para começar lento de novo
+                asteroide.setVelocityY(150);
+            }
+        }
+
+    </script>
+</body>
+
+</html>
